@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SpeedGuard" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#0a0a0f; --surface:#12121a; --border:#1e1e2e;
+      --safe:#00e5a0; --warn:#ff3c3c; --amber:#ffb300;
+      --text:#e8e8f0; --muted:#5a5a78; --r:16px;
+    }
+    html,body { height:100%; background:var(--bg); color:var(--text);
+      font-family:'Inter',sans-serif; overflow:hidden;
+      user-select:none; -webkit-tap-highlight-color:transparent; }
+    #app { display:flex; flex-direction:column; height:100dvh;
+      padding:max(env(safe-area-inset-top),14px) 18px max(env(safe-area-inset-bottom),14px);
+      gap:10px; max-width:430px; margin:0 auto; }
+    header { display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+    .logo { font-family:'Orbitron',monospace; font-weight:900; font-size:1.05rem;
+      letter-spacing:0.14em; color:var(--safe); }
+    .logo em { color:var(--text); font-style:normal; }
+    .pill { display:flex; align-items:center; gap:6px; font-size:0.68rem; font-weight:600;
+      letter-spacing:0.1em; text-transform:uppercase; border:1.5px solid var(--border);
+      border-radius:99px; padding:5px 11px; color:var(--muted); background:var(--surface);
+      transition:color .25s,border-color .25s; }
+    .pill.on { color:var(--safe); border-color:var(--safe); }
+    .pill.warn { color:var(--warn); border-color:var(--warn); }
+    .dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+    .pill.on .dot { animation:blink-safe .9s ease-in-out infinite; }
+    .pill.warn .dot { animation:blink-warn .45s ease-in-out infinite; }
+    @keyframes blink-safe { 0%,100%{opacity:1}50%{opacity:.3} }
+    @keyframes blink-warn { 0%,100%{opacity:1;transform:scale(1.4)}50%{opacity:.4;transform:scale(.7)} }
+    .notice { border-radius:var(--r); padding:10px 14px; font-size:0.78rem;
+      line-height:1.5; flex-shrink:0; display:none; }
+    .notice.show { display:block; }
+    .notice.info { background:#101820; border:1px solid #00b37e; color:#00e5a0; }
+    .notice.error { background:#1a0a0a; border:1px solid var(--warn); color:var(--warn); }
+    .speedo-wrap { flex:1; display:flex; align-items:center; justify-content:center; min-height:0; }
+    .speedo-ring { position:relative; width:min(68vw,272px); height:min(68vw,272px); }
+    canvas#arc { position:absolute; top:0; left:0; width:100%; height:100%; }
+    .speedo-inner { position:absolute; inset:14%; border-radius:50%;
+      background:radial-gradient(circle at 38% 32%,#1c1c2c,var(--bg));
+      display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .speed-num { font-family:'Orbitron',monospace; font-weight:900;
+      font-size:clamp(2.6rem,11vw,3.8rem); line-height:1; color:var(--safe); transition:color .2s; }
+    .speed-num.alert { color:var(--warn); }
+    .speed-unit { font-size:0.65rem; font-weight:600; letter-spacing:0.22em;
+      color:var(--muted); text-transform:uppercase; margin-top:4px; }
+    .speedo-ring.alerting::after { content:''; position:absolute; inset:-7px; border-radius:50%;
+      border:3px solid var(--warn); animation:ring-blink .45s ease-in-out infinite; }
+    @keyframes ring-blink { 0%,100%{opacity:1}50%{opacity:0} }
+    .alert-bar { flex-shrink:0; display:flex; align-items:center; justify-content:center;
+      gap:8px; border-radius:var(--r); padding:11px; font-weight:700; font-size:0.82rem;
+      letter-spacing:0.12em; text-transform:uppercase; color:#fff; background:var(--warn);
+      transform:scaleY(0); transform-origin:top; opacity:0;
+      transition:transform .22s,opacity .22s; pointer-events:none; }
+    .alert-bar.show { transform:scaleY(1); opacity:1; animation:bar-blink .55s ease-in-out infinite; }
+    @keyframes bar-blink { 0%,100%{background:#ff3c3c}50%{background:#c0392b} }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; flex-shrink:0; }
+    .stat { background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--r); padding:10px 8px; text-align:center; }
+    .stat-v { font-family:'Orbitron',monospace; font-weight:700; font-size:1.05rem; }
+    .stat-l { font-size:0.58rem; color:var(--muted); text-transform:uppercase;
+      letter-spacing:0.1em; margin-top:3px; }
+    .settings { background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--r); padding:14px; flex-shrink:0; }
+    .settings-hd { font-size:0.66rem; font-weight:600; text-transform:uppercase;
+      letter-spacing:0.16em; color:var(--muted); margin-bottom:10px; }
+    .thresh-row { display:flex; align-items:center; gap:10px; }
+    .thresh-info { flex:1; font-size:0.82rem; color:var(--text); }
+    .thresh-info strong { font-family:'Orbitron',monospace; font-size:1rem; color:var(--amber); }
+    .adj { width:42px; height:42px; border-radius:10px; border:1px solid var(--border);
+      background:var(--bg); color:var(--text); font-size:1.4rem; font-weight:700;
+      cursor:pointer; display:flex; align-items:center; justify-content:center;
+      transition:background .12s; flex-shrink:0; -webkit-appearance:none; touch-action:manipulation; }
+    .adj:active { background:#222; }
+    .adj.minus { color:var(--warn); }
+    .adj.plus { color:var(--safe); }
+    .hdivider { height:1px; background:var(--border); margin:10px 0; }
+    .toggle-row { display:flex; align-items:center; justify-content:space-between; margin-top:2px; }
+    .toggle-row+.toggle-row { margin-top:8px; }
+    .toggle-lbl { font-size:0.8rem; color:var(--text); }
+    .toggle-lbl small { display:block; font-size:0.62rem; color:var(--muted); margin-top:1px; }
+    .sw { position:relative; width:44px; height:25px; cursor:pointer; flex-shrink:0; }
+    .sw input { opacity:0; width:0; height:0; position:absolute; }
+    .sw-track { position:absolute; inset:0; background:var(--border); border-radius:99px; transition:background .25s; }
+    .sw-thumb { position:absolute; width:19px; height:19px; top:3px; left:3px;
+      background:var(--muted); border-radius:50%; transition:transform .25s,background .25s; }
+    .sw input:checked~.sw-track { background:var(--safe); }
+    .sw input:checked~.sw-thumb { transform:translateX(19px); background:#000; }
+    .cta { width:100%; padding:15px; border-radius:var(--r); border:none;
+      font-family:'Orbitron',monospace; font-weight:700; font-size:0.88rem;
+      letter-spacing:0.16em; text-transform:uppercase; cursor:pointer;
+      transition:opacity .15s,transform .1s; flex-shrink:0;
+      touch-action:manipulation; -webkit-appearance:none; }
+    .cta:active { opacity:.8; transform:scale(.98); }
+    .cta.start { background:var(--safe); color:#000; }
+    .cta.stop { background:transparent; border:2px solid var(--warn); color:var(--warn); }
+    .acc-badge { text-align:center; font-size:0.65rem; color:var(--muted); flex-shrink:0; }
+    .acc-badge span { color:var(--safe); }
+    .ios-guide { display:none; background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--r); padding:10px 14px; font-size:0.74rem; line-height:1.6;
+      color:var(--muted); flex-shrink:0; }
+    .ios-guide.show { display:block; }
+    .ios-guide strong { color:var(--safe); }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">Speed<em>Guard</em></div>
+    <div class="pill" id="pill"><div class="dot"></div><span id="pillTxt">Idle</span></div>
+  </header>
+  <div class="notice" id="notice"></div>
+  <div class="alert-bar" id="alertBar">🚨 SPEED LIMIT EXCEEDED — SLOW DOWN 🚨</div>
+  <div class="speedo-wrap">
+    <div class="speedo-ring" id="ring">
+      <canvas id="arc" width="300" height="300"></canvas>
+      <div class="speedo-inner">
+        <div class="speed-num" id="speedNum">0</div>
+        <div class="speed-unit">km/h</div>
+      </div>
+    </div>
+  </div>
+  <div class="acc-badge">GPS accuracy: <span id="accVal">—</span></div>
+  <div class="stats">
+    <div class="stat"><div class="stat-v" id="sMax">0</div><div class="stat-l">Max km/h</div></div>
+    <div class="stat"><div class="stat-v" id="sAvg">0</div><div class="stat-l">Avg km/h</div></div>
+    <div class="stat"><div class="stat-v" id="sAlerts">0</div><div class="stat-l">Alerts</div></div>
+  </div>
+  <div class="settings">
+    <div class="settings-hd">Settings</div>
+    <div class="thresh-row">
+      <button class="adj minus" id="btnMinus">−</button>
+      <div class="thresh-info">Alert above <strong id="threshVal">55</strong> km/h</div>
+      <button class="adj plus" id="btnPlus">+</button>
+    </div>
+    <div class="hdivider"></div>
+    <div class="toggle-row">
+      <div class="toggle-lbl">🔊 Siren sound<small>Plays when speed exceeded</small></div>
+      <label class="sw"><input type="checkbox" id="sirenChk" checked />
+        <div class="sw-track"></div><div class="sw-thumb"></div></label>
+    </div>
+  </div>
+  <button class="cta start" id="mainBtn">Start Monitoring</button>
+  <div class="ios-guide" id="iosGuide">
+    📲 <strong>Add to Home Screen:</strong> Tap Share ↑ → "Add to Home Screen" for best experience
+  </div>
+</div>
+<script>
+let watching=false,watchId=null,threshold=parseInt(localStorage.getItem('sg_threshold')||'55');
+let alerting=false,sirenOn=true,wakeLock=null;
+let maxSpeed=0,speedSum=0,speedCount=0,alertCount=0,lastSpeed=0;
+const pill=document.getElementById('pill'),pillTxt=document.getElementById('pillTxt');
+const notice=document.getElementById('notice'),alertBar=document.getElementById('alertBar');
+const ring=document.getElementById('ring'),speedNum=document.getElementById('speedNum');
+const accVal=document.getElementById('accVal'),sMax=document.getElementById('sMax');
+const sAvg=document.getElementById('sAvg'),sAlerts=document.getElementById('sAlerts');
+const threshVal=document.getElementById('threshVal'),mainBtn=document.getElementById('mainBtn');
+threshVal.textContent=threshold;
+let audioCtx,masterGain,osc1,osc2,lfo,lfoGain;
+function initAudio(){
+  if(audioCtx)return;
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  masterGain=audioCtx.createGain(); masterGain.gain.value=0; masterGain.connect(audioCtx.destination);
+  osc1=audioCtx.createOscillator(); osc1.type='sawtooth'; osc1.frequency.value=960;
+  osc2=audioCtx.createOscillator(); osc2.type='square'; osc2.frequency.value=480;
+  const og=audioCtx.createGain(); og.gain.value=0.35;
+  lfo=audioCtx.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.9;
+  lfoGain=audioCtx.createGain(); lfoGain.gain.value=420;
+  lfo.connect(lfoGain); lfoGain.connect(osc1.frequency); lfoGain.connect(osc2.frequency);
+  osc1.connect(masterGain); osc2.connect(og); og.connect(masterGain);
+  osc1.start(); osc2.start(); lfo.start();
+}
+function startSiren(){
+  if(!sirenOn)return; initAudio();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  const t=audioCtx.currentTime;
+  masterGain.gain.cancelScheduledValues(t);
+  masterGain.gain.setValueAtTime(0,t);
+  masterGain.gain.linearRampToValueAtTime(0.45,t+0.08);
+}
+function stopSiren(){
+  if(!audioCtx)return;
+  const t=audioCtx.currentTime;
+  masterGain.gain.cancelScheduledValues(t);
+  masterGain.gain.linearRampToValueAtTime(0,t+0.25);
+}
+async function grabWakeLock(){
+  if(!('wakeLock' in navigator))return;
+  try{ if(wakeLock)await wakeLock.release(); wakeLock=await navigator.wakeLock.request('screen'); }catch(_){}
+}
+document.addEventListener('visibilitychange',async()=>{
+  if(watching&&document.visibilityState==='visible'){
+    await grabWakeLock();
+    if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
+    if(alerting)startSiren();
+  }
+});
+const arcCanvas=document.getElementById('arc'),arcCtx=arcCanvas.getContext('2d');
+function drawArc(kmh){
+  const W=arcCanvas.width,H=arcCanvas.height;
+  arcCtx.clearRect(0,0,W,H);
+  const cx=W/2,cy=H/2,r=W*0.435,S=Math.PI*0.75,T=Math.PI*1.5;
+  const maxD=Math.max(threshold*1.65,120),frac=Math.min(kmh/maxD,1),end=S+T*frac,over=kmh>threshold;
+  arcCtx.beginPath(); arcCtx.arc(cx,cy,r,S,S+T);
+  arcCtx.strokeStyle='#1e1e2e'; arcCtx.lineWidth=14; arcCtx.lineCap='round'; arcCtx.stroke();
+  if(kmh>0){
+    const g=arcCtx.createLinearGradient(0,H,W,0);
+    if(over){g.addColorStop(0,'#ff7800');g.addColorStop(1,'#ff3c3c');}
+    else{g.addColorStop(0,'#00b37e');g.addColorStop(1,'#00e5a0');}
+    arcCtx.beginPath(); arcCtx.arc(cx,cy,r,S,end);
+    arcCtx.strokeStyle=g; arcCtx.lineWidth=14; arcCtx.lineCap='round'; arcCtx.stroke();
+  }
+  const tf=Math.min(threshold/maxD,1),ta=S+T*tf;
+  arcCtx.beginPath();
+  arcCtx.moveTo(cx+(r-16)*Math.cos(ta),cy+(r-16)*Math.sin(ta));
+  arcCtx.lineTo(cx+(r+5)*Math.cos(ta),cy+(r+5)*Math.sin(ta));
+  arcCtx.strokeStyle='#ffb300'; arcCtx.lineWidth=3.5; arcCtx.lineCap='round'; arcCtx.stroke();
+  arcCtx.fillStyle='#ffb300'; arcCtx.font=`bold ${W*0.055}px monospace`;
+  arcCtx.textAlign='center'; arcCtx.textBaseline='middle';
+  arcCtx.fillText(threshold,cx+(r+22)*Math.cos(ta),cy+(r+22)*Math.sin(ta));
+}
+function updateUI(kmh,accuracy){
+  const sp=Math.round(kmh),over=sp>threshold; lastSpeed=kmh;
+  speedNum.textContent=sp; speedNum.classList.toggle('alert',over);
+  ring.classList.toggle('alerting',over); alertBar.classList.toggle('show',over); drawArc(kmh);
+  if(accuracy!=null){ accVal.textContent=`±${Math.round(accuracy)}m`;
+    accVal.style.color=accuracy<20?'var(--safe)':accuracy<60?'var(--amber)':'var(--warn)'; }
+  if(sp>maxSpeed){maxSpeed=sp;sMax.textContent=maxSpeed;}
+  if(sp>0){speedSum+=kmh;speedCount++;sAvg.textContent=Math.round(speedSum/speedCount);}
+  if(over&&!alerting){alerting=true;alertCount++;sAlerts.textContent=alertCount;startSiren();setPill('warn','⚠ ALERT');}
+  else if(!over&&alerting){alerting=false;stopSiren();setPill('on','Monitoring');}
+}
+function setPill(cls,txt){pill.className='pill'+(cls?' '+cls:'');pillTxt.textContent=txt;}
+function showNotice(type,msg){notice.className=`notice show ${type}`;notice.style.whiteSpace='pre-wrap';notice.textContent=msg;}
+function hideNotice(){notice.className='notice';}
+function startMonitoring(){
+  if(!navigator.geolocation){showNotice('error','❌ Geolocation not supported.');return;}
+  initAudio(); if(audioCtx.state==='suspended')audioCtx.resume();
+  watchId=navigator.geolocation.watchPosition(
+    pos=>{hideNotice();const raw=pos.coords.speed,kmh=raw!=null?Math.max(0,raw*3.6):0;updateUI(kmh,pos.coords.accuracy);},
+    err=>{const m={1:'❌ Location denied.\nGo to Settings → Privacy → Location Services → Safari → Allow',
+      2:'⚠️ GPS unavailable.',3:'⚠️ GPS timed out.'};showNotice('error',m[err.code]||'GPS error.');},
+    {enableHighAccuracy:true,maximumAge:0,timeout:15000}
+  );
+  watching=true; grabWakeLock(); setPill('on','Monitoring'); drawArc(0);
+  mainBtn.textContent='Stop Monitoring'; mainBtn.className='cta stop';
+}
+function stopMonitoring(){
+  if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;}
+  if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;}
+  stopSiren(); watching=false; alerting=false;
+  maxSpeed=0;speedSum=0;speedCount=0;alertCount=0;
+  speedNum.textContent='0'; speedNum.classList.remove('alert');
+  ring.classList.remove('alerting'); alertBar.classList.remove('show');
+  sMax.textContent='0';sAvg.textContent='0';sAlerts.textContent='0';
+  accVal.textContent='—'; accVal.style.color=''; drawArc(0); setPill('','Idle');
+  mainBtn.textContent='Start Monitoring'; mainBtn.className='cta start'; hideNotice();
+}
+mainBtn.addEventListener('click',()=>{if(watching)stopMonitoring();else startMonitoring();});
+document.getElementById('btnMinus').addEventListener('click',()=>{
+  threshold=Math.max(1,threshold-1);threshVal.textContent=threshold;
+  localStorage.setItem('sg_threshold',threshold);drawArc(lastSpeed);});
+document.getElementById('btnPlus').addEventListener('click',()=>{
+  threshold=Math.min(300,threshold+1);threshVal.textContent=threshold;
+  localStorage.setItem('sg_threshold',threshold);drawArc(lastSpeed);});
+document.getElementById('sirenChk').addEventListener('change',e=>{
+  sirenOn=e.target.checked;if(!sirenOn&&alerting)stopSiren();if(sirenOn&&alerting)startSiren();});
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)&&!window.MSStream;
+const isStandalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if(isIOS&&!isStandalone)document.getElementById('iosGuide').classList.add('show');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+drawArc(0);
+</script>
+</body>
+</html>
